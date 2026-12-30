@@ -98,6 +98,11 @@ def delete(key, timeout=30):
 
 def get_text(key, timeout=15):
     """读回对象：优先走 Worker 的公开地址（页面也是从那儿读的，能验证同一份）。"""
+    # cfg/ 是本地配置类文件（cookie、美股档案），本来就只在本机/CI 里由 Secrets 铺进来，
+    # 绝不能也不该去 KV 找 —— 之前走远端 404 后直接 return ""，导致积分永远 NO_COOKIE。
+    if key.startswith("cfg/"):
+        return _local_read(key)
+
     c = _cfg()
     if c["public"]:
         url = "%s/%s" % (c["public"], urllib.parse.quote(key.lstrip("/"), safe="/-_.~"))
@@ -112,7 +117,7 @@ def get_text(key, timeout=15):
         try:
             return _req("GET", _kv_path(key), timeout=timeout).decode("utf-8", "ignore")
         except Exception:
-            return ""
+            return _local_read(key)
     return _local_read(key)
 
 

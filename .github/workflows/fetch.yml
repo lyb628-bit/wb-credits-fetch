@@ -1,0 +1,47 @@
+name: fetch
+
+# 5 分钟一轮。为什么是这个频率：
+#   积分余额接口是准实时的，明细按 5 分钟批次结算，再快也没有新数据；
+#   热榜的 T_HOT 也是 300 秒，正好一轮一抓。
+# 为什么放在公开仓库：
+#   私有仓库的 Actions 免费额度是 2000 分钟/月，5 分钟一轮约 8600 轮，
+#   每轮计费按分钟向上取整，一个月要 8000+ 分钟，必然超额；
+#   公开仓库的 Actions 不计费。所以这里的所有密钥都走 Secrets，代码里不留。
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+# 上一轮没跑完就跳过这一轮，避免两个进程同时写同一份 hot.js
+concurrency:
+  group: fetch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 取数全部用标准库，没有 pip install，省十几秒
+      - name: Run fetch job
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE: ${{ secrets.CF_KV_NAMESPACE }}
+          CF_PUBLIC_BASE: ${{ secrets.CF_PUBLIC_BASE }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          WB_COOKIE: ${{ secrets.WB_COOKIE }}
+          QWEATHER_KEY: ${{ secrets.QWEATHER_KEY }}
+          QWEATHER_HOST: ${{ secrets.QWEATHER_HOST }}
+          WB_US_ACCOUNT: ${{ secrets.WB_US_ACCOUNT }}
+          WB_US_LEDGER: ${{ secrets.WB_US_LEDGER }}
+          JOB_BUDGET: "150"
+        run: python ci/run_fetch.py

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+_cache/
+cfg/
+cloud/functions/fetchJob/qweather_key.txt
+cloud/functions/fetchJob/qweather_host.txt

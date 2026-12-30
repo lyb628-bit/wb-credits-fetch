@@ -47,17 +47,19 @@ def seed_cfg():
     否则第一轮取数会因为「没有 cookie」直接跳过积分。
     """
     cfg_dir = os.environ.get("CFG_DIR") or os.path.join(REPO, "cfg")
-    if not os.path.isdir(cfg_dir):
-        print("  ! 没有 cfg 目录：%s（积分会跳过）" % cfg_dir)
-        return
-
-    for name in os.listdir(cfg_dir):
-        src = os.path.join(cfg_dir, name)
-        if not os.path.isfile(src):
-            continue
-        with open(src, "rb") as f:
-            data = f.read()
-        kv_store._local_write("cfg/" + name, data)
+    # 注意不能在没有 cfg 目录时直接 return —— CI 里就没有这个目录（含 cookie 的文件
+    # 不进公开仓库），提前返回会把后面「从 Secrets 读 cookie」那段一起跳过，
+    # 表现就是积分报 NO_COOKIE。
+    if os.path.isdir(cfg_dir):
+        for name in os.listdir(cfg_dir):
+            src = os.path.join(cfg_dir, name)
+            if not os.path.isfile(src):
+                continue
+            with open(src, "rb") as f:
+                data = f.read()
+            kv_store._local_write("cfg/" + name, data)
+    else:
+        print("  ! 没有 cfg 目录（%s），改从 Secrets 取配置" % cfg_dir)
 
     cookie_env = (os.environ.get("WB_COOKIE") or "").strip()
     if cookie_env:
@@ -65,6 +67,8 @@ def seed_cfg():
         print("  cookie：来自 Secrets（%d 字节）" % len(cookie_env))
     elif os.path.exists(os.path.join(cfg_dir, "cookie.txt")):
         print("  cookie：来自 cfg/cookie.txt")
+    else:
+        print("  ! 没有 cookie（WB_COOKIE 未配置），积分会被跳过")
 
     # 美股持仓档案不进公开仓库（含仓位与成本），CI 里走 Secrets 注入
     for env, name in (("WB_US_ACCOUNT", "us_account.md"), ("WB_US_LEDGER", "us_ledger.md")):
